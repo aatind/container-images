@@ -26,6 +26,11 @@
       "description": "qwen3-8-flash-next-ultrafast: everything is pinned by the upstream recipe commit, bumped by hand",
       "matchFileNames": ["qwen3-8-flash-next-ultrafast/**"],
       "enabled": false
+    },
+    {
+      "description": "radiance-gfx1100: everything is pinned by the radiance commit and the patch against it, bumped by hand",
+      "matchFileNames": ["radiance-gfx1100/**"],
+      "enabled": false
     }
   ],
   "customManagers": [
