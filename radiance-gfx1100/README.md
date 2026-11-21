@@ -51,20 +51,33 @@ but it isn't tuned for this card.
 
 ## Build, scan, and publish
 
+The usual way is on the ryzen cluster: a BuildKit pod on its amd64 node
+(buildx's kubernetes driver, privileged, in namespace `buildkit`) builds
+natively next to the ~25 GB ROCm dev image. Only the finished image comes back,
+as a ~0.5 GB OCI archive in the work dir. No local Docker engine is needed.
+
 ```sh
-docker login                          # one-time, needs push access to aatind/radiance
-scripts/build-and-push.sh --dry-run   # build, check the gfx1100 code object, scan
-scripts/build-and-push.sh
+docker login    # one-time, needs push access to aatind/radiance
+scripts/build-and-push.sh --kube-context ryzen --jobs 16 --dry-run --keep-builder
+scripts/build-and-push.sh --kube-context ryzen --jobs 16   # reuses the cache, removes the pod
 ```
 
-On an Apple Silicon Mac the amd64 build runs under emulation. That's slower,
-but only libhalo is compiled. Give Docker ~40 GB of free disk (the ROCm dev
-image is ~25 GB unpacked). Lower `--jobs` if the compiler runs out of memory
-in Docker Desktop's VM. If your default buildx builder isn't the local engine,
-pick one with `BUILDX_BUILDER=desktop-linux`.
+Each run builds into an OCI archive, checks that its `libhalo.so` carries a
+gfx1100 code object, and scans it. A push run then rebuilds from the
+builder's cache with a fixed `SOURCE_DATE_EPOCH` and fails if the pushed
+digest isn't the one it scanned. The script uses a kubeconfig holding only
+`--kube-context`, whatever kubectl's current context is.
+
+Without `--kube-context` it builds in the local Docker engine instead, on a
+docker-container builder it creates and removes. On an Apple Silicon Mac
+that's amd64 under emulation and needs ~40 GB of free Docker disk, so the
+cluster is the better place.
 
 Trivy reports but doesn't block (`--fail-on-vulns` to block), as for
-`qwen3-8-flash-next-ultrafast`: the base is upstream's image. The Docker Hub
+`qwen3-8-flash-next-ultrafast`: the base is upstream's image. In practice it
+finds nothing it can scan ("Supported files for scanner(s) not found"):
+upstream's runtime image is `FROM scratch` with no package database, and its
+binaries are C++. The Docker Hub
 repo must stay public, because the cluster pulls it without credentials.
 
 ## Bumping radiance
