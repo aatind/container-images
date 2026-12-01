@@ -1,0 +1,142 @@
+# Builds the hardened images and publishes them to Docker Hub (aatind/*),
+# by running each image's scripts/build-and-push.sh unchanged — the same
+# build + Trivy-gate + push flow used locally.
+#
+# Triggers:
+#  - push to main touching an image's directory (only that image rebuilds)
+#  - manual run (choose one image or all; optional dry-run = build+scan, no push)
+#
+# qwen3-8-flash-next-ultrafast is deliberately NOT built here: it is a
+# multi-GB vLLM image (arm64 only) that its recipe expects to be built
+# locally, not on CI runners. Build it with its own build-and-push.sh.
+name: build-images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'nextcloud-w-smb/**'
+      - 'vaultwarden-hardened/**'
+      - 'ops-toolbox/**'
+      - '.github/workflows/build-images.yml'
+  workflow_dispatch:
+    inputs:
+      image:
+        description: 'Which image to build'
+        type: choice
+        default: all
+        options:
+          - all
+          - nextcloud-w-smb
+          - vaultwarden-hardened
+          - ops-toolbox
+      dry_run:
+        description: 'Build and scan, but do not push'
+        type: boolean
+        default: false
+
+# One publish at a time; never cancel a half-pushed release.
+concurrency:
+  group: build-images
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      images: ${{ steps.pick.outputs.images }}
+    steps:
+      - if: github.event_name == 'push'
+        uses: actions/checkout@v4
+
+      # Renovate version-bump PRs land in main touching exactly one image
+      # directory; rebuild only what changed.
+      - if: github.event_name == 'push'
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            nextcloud-w-smb:
+              - 'nextcloud-w-smb/**'
+            vaultwarden-hardened:
+              - 'vaultwarden-hardened/**'
+            ops-toolbox:
+              - 'ops-toolbox/**'
+            workflow:
+              - '.github/workflows/build-images.yml'
+
+      - id: pick
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          CHOICE: ${{ inputs.image }}
+          NEXTCLOUD: ${{ steps.filter.outputs['nextcloud-w-smb'] }}
+          VAULTWARDEN: ${{ steps.filter.outputs['vaultwarden-hardened'] }}
+          OPS: ${{ steps.filter.outputs['ops-toolbox'] }}
+          WORKFLOW: ${{ steps.filter.outputs['workflow'] }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            if [ "$CHOICE" = "all" ]; then
+              echo 'images=["nextcloud-w-smb","vaultwarden-hardened","ops-toolbox"]' >> "$GITHUB_OUTPUT"
+            else
+              echo "images=[\"$CHOICE\"]" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            list=()
+            if [ "$NEXTCLOUD" = "true" ] || [ "$WORKFLOW" = "true" ]; then list+=('"nextcloud-w-smb"'); fi
+            if [ "$VAULTWARDEN" = "true" ] || [ "$WORKFLOW" = "true" ]; then list+=('"vaultwarden-hardened"'); fi
+            if [ "$OPS" = "true" ] || [ "$WORKFLOW" = "true" ]; then list+=('"ops-toolbox"'); fi
+            echo "images=[$(IFS=,; echo "${list[*]+"${list[*]}"}")]" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.images != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.plan.outputs.images) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # arm64 images are built under QEMU emulation on the amd64 runner.
+      - uses: docker/setup-qemu-action@v3
+
+      # docker-container driver: required for the final multi-platform
+      # manifest push (the default "docker" driver cannot push manifest
+      # lists) and supports --load for the per-platform Trivy scans.
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        if: github.event.inputs.dry_run != 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@v0.3.1
+
+      # apko is only needed by ops-toolbox (Wolfi image, no Dockerfile).
+      - name: Install apko
+        if: matrix.image == 'ops-toolbox'
+        run: |
+          curl -fsSLo /tmp/apko.tar.gz https://github.com/chainguard-dev/apko/releases/download/v1.5.4/apko_1.5.4_linux_amd64.tar.gz
+          echo 'd86fd6c93d141da8a0634c8b5b51d117975603d657c18b0393b25827efc55c8c  /tmp/apko.tar.gz' | sha256sum -c
+          tar -xzf /tmp/apko.tar.gz -C /tmp
+          sudo mv /tmp/apko_1.5.4_linux_amd64/apko /usr/local/bin/apko
+          apko version
+
+      - name: Build, scan, and push
+        run: |
+          args=()
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          bash "${{ matrix.image }}/scripts/build-and-push.sh" "${args[@]}"
