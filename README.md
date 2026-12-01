@@ -15,3 +15,16 @@ before every push, and built/published via each directory's own
 `scripts/build-and-push.sh` — see each subdirectory's README for specifics.
 Exception: `qwen3-8-flash-next-ultrafast` is arm64 only and its Trivy scan
 reports without blocking (see its README).
+
+## CI pipeline
+
+[`build-images.yml`](.github/workflows/build-images.yml) runs those same
+`build-and-push.sh` scripts on GitHub Actions and publishes to the `aatind`
+Docker Hub account. It triggers on pushes to `main` that change an image's
+directory (so a Renovate version-bump PR rebuilds exactly that image) and on
+manual dispatch (pick one image or all; `dry_run` builds and scans without
+pushing). The scan gate (`HIGH,CRITICAL`, unfixed ignored) lives in the
+scripts, so CI and local runs enforce identical policy. Requires the repo
+secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a Docker Hub access token
+with `repo:write`). `qwen3-8-flash-next-ultrafast` is excluded — a multi-GB
+vLLM image that the recipe expects built locally, not on CI runners.
