@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-ARG NEXTCLOUD_VERSION=35.0.3
+ARG NEXTCLOUD_VERSION=35.0.4
 
 FROM nextcloud:${NEXTCLOUD_VERSION}-apache
 
