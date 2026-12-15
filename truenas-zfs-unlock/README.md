@@ -21,8 +21,9 @@ the one matching your server.
 - **Nested datasets work** — `ZFS__tank__a__b` is `tank/a/b` (upstream turned
   it into `tank/b`), and `ZFS__tank` is the pool's root dataset.
 - **Passphrases may contain `=` and spaces.**
-- **Runs non-root, uid/gid 10001.** Only `/tmp` is written to, and only when
-  `CRONTAB` is used.
+- **No built-in scheduler** — it unlocks once and exits, so run it as a
+  Kubernetes `CronJob` or `Job`. Upstream's `CRONTAB` and `TZ` are gone.
+- **Runs non-root, uid/gid 10001**, and works with a read-only root filesystem.
 
 As upstream, unlocking uses `force`: if the mount path already exists and
 isn't empty, TrueNAS renames it out of the way.
@@ -35,23 +36,75 @@ isn't empty, TrueNAS renames it out of the way.
 | `TRUENAS_USERNAME` | User that owns the API key. Needs the `DATASET_WRITE` role. |
 | `TRUENAS_API_KEY` | API key, `<id>-<key>`. |
 | `ZFS__<pool>__<dataset>` | Passphrase for `pool/dataset`. Repeat per dataset; add `__<child>` for nested ones. |
-| `CRONTAB` | Schedule for the default command, e.g. `*/30 * * * * * * unlock` (first field is seconds). |
 | `SKIP_CERT_VERIFY` | `true` accepts a self-signed certificate. Default `false`. |
 | `WEBSOCKET_CLIENT_CA_BUNDLE` | Path to a CA file to verify against; better than `SKIP_CERT_VERIFY`. |
 | `CHANNEL_BINDING` | `false` is needed behind a TLS-terminating proxy such as Traefik. Default `true`. |
 | `TIMEOUT` | Seconds to wait per dataset. Default `300`. |
-| `TZ` | Time zone for the schedule. Default `UTC`. |
 
 Any variable can be read from a file by prefixing it with `FILE__`, e.g.
 `FILE__ZFS__tank__photos=/run/secrets/photos_key`.
 
-**Don't schedule it more often than every 30 seconds.** TrueNAS allows 20
-login attempts or unauthenticated requests per 60 seconds and then blocks for
-10 minutes. Each run uses about 7, so upstream's 10-second example is too fast.
-
 ## Run
 
-Once:
+As a `CronJob`, with every variable that is a secret in one `Secret`:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: truenas-zfs-unlock
+stringData:
+  TRUENAS_API_KEY: <id>-<key>
+  ZFS__tank__photos: <passphrase>
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: truenas-zfs-unlock
+spec:
+  schedule: "* * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0   # the next run is the retry
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: unlock
+              image: aatind/truenas-zfs-unlock:27.0.1
+              envFrom:
+                - secretRef:
+                    name: truenas-zfs-unlock
+              env:
+                - name: TRUENAS_HOST
+                  value: 10.0.0.1
+                - name: TRUENAS_USERNAME
+                  value: unlocker
+                - name: SKIP_CERT_VERIFY
+                  value: "true"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+```
+
+Don't run this on a cluster that needs the locked datasets to start: it
+couldn't unlock them after a full power loss.
+
+Keep `backoffLimit: 0`. TrueNAS allows 20 login attempts or unauthenticated
+requests per 60 seconds and then blocks for 10 minutes; each run uses about 7,
+so one run a minute is fine but quick retries on top are not.
+
+Once, with Docker:
 
 ```sh
 docker run --rm \
@@ -60,35 +113,8 @@ docker run --rm \
   -e TRUENAS_API_KEY=<id>-<key> \
   -e SKIP_CERT_VERIFY=true \
   -e ZFS__tank__photos='<passphrase>' \
-  aatind/truenas-zfs-unlock:27.0.1 unlock
+  aatind/truenas-zfs-unlock:27.0.1
 ```
-
-On a schedule, with secrets from files:
-
-```yaml
-services:
-  truenas-unlock:
-    image: aatind/truenas-zfs-unlock:27.0.1
-    restart: unless-stopped
-    read_only: true
-    tmpfs: [/tmp]
-    secrets: [api_key, photos_key]
-    environment:
-      TRUENAS_HOST: 10.0.0.1
-      TRUENAS_USERNAME: unlocker
-      SKIP_CERT_VERIFY: "true"
-      FILE__TRUENAS_API_KEY: /run/secrets/api_key
-      FILE__ZFS__tank__photos: /run/secrets/photos_key
-      CRONTAB: "*/30 * * * * * * unlock"
-
-secrets:
-  api_key:
-    file: ./.secrets/api_key
-  photos_key:
-    file: ./.secrets/photos_key
-```
-
-The secret files must be readable by uid `10001`.
 
 ## Build, scan, and publish
 

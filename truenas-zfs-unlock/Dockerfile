@@ -19,19 +19,17 @@ RUN set -eux; \
 FROM alpine:${ALPINE_VERSION}
 RUN set -eux; \
     apk upgrade --no-cache; \
-    apk add --no-cache ca-certificates python3 supercronic tzdata; \
+    apk add --no-cache ca-certificates python3; \
     addgroup -g 10001 unlock; \
     adduser -D -H -u 10001 -G unlock -s /sbin/nologin unlock
 
 COPY --from=client /opt/site /opt/site
 COPY LICENSE /usr/share/licenses/truenas-zfs-unlock/LICENSE
-COPY --chmod=755 entry.sh /entry.sh
 COPY --chmod=755 unlock.py /usr/local/bin/unlock
 
-ENV TZ=UTC \
-    PYTHONPATH=/opt/site \
+ENV PYTHONPATH=/opt/site \
     PYTHONDONTWRITEBYTECODE=1
 
 USER 10001:10001
 
-CMD ["/entry.sh"]
+CMD ["unlock"]
