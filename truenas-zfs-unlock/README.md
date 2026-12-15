@@ -9,13 +9,15 @@ API, using the official
 
 Published as [`aatind/truenas-zfs-unlock`](https://hub.docker.com/r/aatind/truenas-zfs-unlock)
 on Docker Hub. The tag is the TrueNAS release its API client comes from; use
-the one matching your server.
+the one matching your server. Code-only updates that keep the same client are
+tagged with the build date instead, e.g. `:20261215`.
 
 ## What's different from upstream
 
-- **Needs `TRUENAS_USERNAME`** — the user that owns the API key. The key is
-  used for SCRAM login, so it is never sent over the network. Requires
-  TrueNAS 26 or later.
+- **Needs `TRUENAS_USERNAME`** — the user that owns the API key. The default
+  SCRAM login (TrueNAS 26+) never sends the key over the network; servers
+  without SCRAM (before 26) need `AUTH_MECHANISM=PLAIN`, which sends the raw
+  key protected only by TLS.
 - **Reports the real result** — waits for the unlock job and logs TrueNAS's
   own error. Exits 1 if any dataset is not unlocked.
 - **Nested datasets work** — `ZFS__tank__a__b` is `tank/a/b` (upstream turned
@@ -35,6 +37,7 @@ isn't empty, TrueNAS renames it out of the way.
 | `TRUENAS_HOST` | `host` or `host:port`, without `https://`. |
 | `TRUENAS_USERNAME` | User that owns the API key. Needs the `DATASET_WRITE` role. |
 | `TRUENAS_API_KEY` | API key, `<id>-<key>`. |
+| `AUTH_MECHANISM` | `SCRAM` (default; TrueNAS 26+, the key is never sent) or `PLAIN` (sends the raw key, protected only by TLS; for servers without SCRAM, before 26). |
 | `ZFS__<pool>__<dataset>` | Passphrase for `pool/dataset`. Repeat per dataset; add `__<child>` for nested ones. |
 | `SKIP_CERT_VERIFY` | `true` accepts a self-signed certificate. Default `false`. |
 | `WEBSOCKET_CLIENT_CA_BUNDLE` | Path to a CA file to verify against; better than `SKIP_CERT_VERIFY`. |

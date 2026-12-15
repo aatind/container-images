@@ -11,7 +11,7 @@ import signal
 import sys
 from contextlib import contextmanager
 
-from truenas_api_client import Client
+from truenas_api_client import APIKeyAuthMech, Client
 
 
 class ConfigError(Exception):
@@ -128,6 +128,11 @@ def main():
         api_key = require(env, "TRUENAS_API_KEY")
         verify_ssl = not flag(env, "SKIP_CERT_VERIFY", False)
         channel_binding = flag(env, "CHANNEL_BINDING", True)
+        mechanism_name = env.get("AUTH_MECHANISM", "").strip().upper() or "SCRAM"
+        try:
+            mechanism = APIKeyAuthMech(mechanism_name)
+        except ValueError:
+            raise ConfigError("'AUTH_MECHANISM' must be 'SCRAM' or 'PLAIN'") from None
         try:
             timeout = int(env.get("TIMEOUT") or 300)
         except ValueError:
@@ -146,7 +151,13 @@ def main():
         with client:
             with time_limit(60):
                 # SCRAM: proves possession of the key without ever sending it.
-                client.login_with_api_key(username, api_key, channel_binding=channel_binding)
+                # PLAIN: explicit opt-in for servers before TrueNAS 26 that lack
+                # SCRAM; sends the raw key, protected only by TLS.
+                client.login_with_api_key(
+                    username, api_key,
+                    auth_mechanism=mechanism,
+                    channel_binding=channel_binding,
+                )
             for dataset, passphrase in datasets.items():
                 try:
                     with time_limit(timeout):

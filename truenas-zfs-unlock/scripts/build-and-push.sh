@@ -12,6 +12,7 @@ TRUENAS_VERSION="27.0.1"
 SEVERITY="HIGH,CRITICAL"
 IGNORE_UNFIXED=1
 PUSH_LATEST=1
+TAG_OVERRIDE=""
 DRY_RUN=0
 SKIP_SCAN=0
 PLATFORMS="linux/amd64,linux/arm64"
@@ -21,6 +22,7 @@ usage() {
 Usage: $(basename "$0") [options]
 
   --version VERSION     TrueNAS release to match (default: ${TRUENAS_VERSION})
+  --tag TAG             Image tag (default: ${TRUENAS_VERSION}; repo comes from --repo)
   --repo REPO           Docker Hub repo to push to (default: ${IMAGE_REPO})
   --platforms LIST      Comma-separated buildx platforms (default: ${PLATFORMS})
   --severity LIST       Trivy severities that fail the scan (default: ${SEVERITY})
@@ -45,6 +47,7 @@ EOF
 while [ $# -gt 0 ]; do
     case "$1" in
         --version) TRUENAS_VERSION="$2"; shift 2 ;;
+        --tag) TAG_OVERRIDE="$2"; shift 2 ;;
         --repo) IMAGE_REPO="$2"; shift 2 ;;
         --platforms) PLATFORMS="$2"; shift 2 ;;
         --severity) SEVERITY="$2"; shift 2 ;;
@@ -65,7 +68,7 @@ if [ "$SKIP_SCAN" -eq 0 ]; then
     }
 fi
 
-VERSION_TAG="${IMAGE_REPO}:${TRUENAS_VERSION}"
+VERSION_TAG="${IMAGE_REPO}:${TAG_OVERRIDE:-$TRUENAS_VERSION}"
 LATEST_TAG="${IMAGE_REPO}:latest"
 
 IFS=',' read -r -a PLATFORM_ARR <<< "$PLATFORMS"
