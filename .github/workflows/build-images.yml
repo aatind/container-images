@@ -18,6 +18,7 @@ on:
       - 'nextcloud-w-smb/**'
       - 'vaultwarden-hardened/**'
       - 'ops-toolbox/**'
+      - 'truenas-zfs-unlock/**'
       - '.github/workflows/build-images.yml'
   workflow_dispatch:
     inputs:
@@ -30,6 +31,7 @@ on:
           - nextcloud-w-smb
           - vaultwarden-hardened
           - ops-toolbox
+          - truenas-zfs-unlock
       dry_run:
         description: 'Build and scan, but do not push'
         type: boolean
@@ -65,6 +67,8 @@ jobs:
               - 'vaultwarden-hardened/**'
             ops-toolbox:
               - 'ops-toolbox/**'
+            truenas-zfs-unlock:
+              - 'truenas-zfs-unlock/**'
             workflow:
               - '.github/workflows/build-images.yml'
 
@@ -76,12 +80,13 @@ jobs:
           NEXTCLOUD: ${{ steps.filter.outputs['nextcloud-w-smb'] }}
           VAULTWARDEN: ${{ steps.filter.outputs['vaultwarden-hardened'] }}
           OPS: ${{ steps.filter.outputs['ops-toolbox'] }}
+          TRUENAS: ${{ steps.filter.outputs['truenas-zfs-unlock'] }}
           WORKFLOW: ${{ steps.filter.outputs['workflow'] }}
         run: |
           set -euo pipefail
           if [ "$EVENT" = "workflow_dispatch" ]; then
             if [ "$CHOICE" = "all" ]; then
-              echo 'images=["nextcloud-w-smb","vaultwarden-hardened","ops-toolbox"]' >> "$GITHUB_OUTPUT"
+              echo 'images=["nextcloud-w-smb","vaultwarden-hardened","ops-toolbox","truenas-zfs-unlock"]' >> "$GITHUB_OUTPUT"
             else
               echo "images=[\"$CHOICE\"]" >> "$GITHUB_OUTPUT"
             fi
@@ -90,6 +95,7 @@ jobs:
             if [ "$NEXTCLOUD" = "true" ] || [ "$WORKFLOW" = "true" ]; then list+=('"nextcloud-w-smb"'); fi
             if [ "$VAULTWARDEN" = "true" ] || [ "$WORKFLOW" = "true" ]; then list+=('"vaultwarden-hardened"'); fi
             if [ "$OPS" = "true" ] || [ "$WORKFLOW" = "true" ]; then list+=('"ops-toolbox"'); fi
+            if [ "$TRUENAS" = "true" ] || [ "$WORKFLOW" = "true" ]; then list+=('"truenas-zfs-unlock"'); fi
             echo "images=[$(IFS=,; echo "${list[*]+"${list[*]}"}")]" >> "$GITHUB_OUTPUT"
           fi
 

@@ -5,7 +5,7 @@
   "extends": ["config:recommended"],
   "packageRules": [
     {
-      "matchDepNames": ["nextcloud", "vaultwarden/server"],
+      "matchDepNames": ["nextcloud", "vaultwarden/server", "alpine"],
       "labels": ["renovate", "base-image"],
       "automerge": false,
       "commitMessageTopic": "base image {{depName}}"
@@ -17,6 +17,12 @@
       "groupName": "PECL extension updates",
       "commitMessageTopic": "PECL extension {{depName}}",
       "extractVersion": "smbclient-(?<version>\\d+\\.\\d+\\.\\d+)\\.tgz$"
+    },
+    {
+      "description": "truenas-zfs-unlock: the API client should match the server release, so majors are bumped by hand",
+      "matchDepNames": ["truenas/api_client"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     },
     {
       "matchManagers": ["github-actions"],
@@ -56,6 +62,31 @@
         "VAULTWARDEN_VERSION=\"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
       ],
       "packageNameTemplate": "vaultwarden/server",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Update the TrueNAS API client release pinned in the Dockerfile ARG and the build-script default",
+      "fileMatch": [
+        "^truenas-zfs-unlock/Dockerfile$",
+        "^truenas-zfs-unlock/scripts/build-and-push\\.sh$"
+      ],
+      "matchStrings": [
+        "ARG TRUENAS_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)",
+        "TRUENAS_VERSION=\"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "packageNameTemplate": "truenas/api_client",
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^TS-(?<version>\\d+\\.\\d+\\.\\d+)$",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "Update the Alpine base-image version pinned in the truenas-zfs-unlock Dockerfile ARG",
+      "fileMatch": ["^truenas-zfs-unlock/Dockerfile$"],
+      "matchStrings": ["ARG ALPINE_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "packageNameTemplate": "alpine",
       "datasourceTemplate": "docker",
       "versioningTemplate": "docker"
     },

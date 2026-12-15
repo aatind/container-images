@@ -8,6 +8,7 @@ Containing container image builds
 | [`nextcloud-w-smb`](nextcloud-w-smb) | [`aatind/nextcloud`](https://hub.docker.com/r/aatind/nextcloud) | Nextcloud (Apache) with the `smbclient` PHP extension, running fully non-root (uid/gid 10001). |
 | [`vaultwarden-hardened`](vaultwarden-hardened) | [`aatind/vaultwarden`](https://hub.docker.com/r/aatind/vaultwarden) | Vaultwarden, patched at build time and running fully non-root (uid/gid 10001) by default. |
 | [`ops-toolbox`](ops-toolbox) | [`aatind/ops-toolbox`](https://hub.docker.com/r/aatind/ops-toolbox) | Minimal Wolfi/`apko` image (ssh, sshpass, ping, socat) for [gitops](../gitops) cronjobs, replacing per-run `apk add` against `alpine:latest`. |
+| [`truenas-zfs-unlock`](truenas-zfs-unlock) | [`aatind/truenas-zfs-unlock`](https://hub.docker.com/r/aatind/truenas-zfs-unlock) | Remotely unlocks passphrase-encrypted TrueNAS datasets over the TrueNAS 26+ WebSocket API; runs once and exits, for use as a `CronJob`/`Job`. |
 | [`qwen3-8-flash-next-ultrafast`](qwen3-8-flash-next-ultrafast) | [`aatind/qwen38-flash-dgx`](https://hub.docker.com/r/aatind/qwen38-flash-dgx) | vLLM for Qwen3.8-Flash-Next on a DGX Spark: the [UltraFast](https://github.com/dime-online/qwen3.8-Flash-DGX-UltraFast) v16b recipe's image plus its drafter builder, for [cebra-ai-inference](../cebra-ai-inference). arm64 only. |
 
 Every image here is multi-arch (`linux/amd64` + `linux/arm64`), Trivy-scanned
