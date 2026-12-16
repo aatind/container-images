@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-ARG ALPINE_VERSION=3.24.1
+ARG ALPINE_VERSION=3.25.1
 
 # --- TrueNAS API client ------------------------------------------------------
 # The client is not on PyPI; upstream says to install the git tag matching the
