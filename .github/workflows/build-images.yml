@@ -19,6 +19,7 @@ on:
       - 'vaultwarden-hardened/**'
       - 'ops-toolbox/**'
       - 'truenas-zfs-unlock/**'
+      - 'hermes-model-watch/**'
       - '.github/workflows/build-images.yml'
   workflow_dispatch:
     inputs:
@@ -32,6 +33,7 @@ on:
           - vaultwarden-hardened
           - ops-toolbox
           - truenas-zfs-unlock
+          - hermes-model-watch
       dry_run:
         description: 'Build and scan, but do not push'
         type: boolean
@@ -69,6 +71,8 @@ jobs:
               - 'ops-toolbox/**'
             truenas-zfs-unlock:
               - 'truenas-zfs-unlock/**'
+            hermes-model-watch:
+              - 'hermes-model-watch/**'
             workflow:
               - '.github/workflows/build-images.yml'
 
@@ -81,12 +85,13 @@ jobs:
           VAULTWARDEN: ${{ steps.filter.outputs['vaultwarden-hardened'] }}
           OPS: ${{ steps.filter.outputs['ops-toolbox'] }}
           TRUENAS: ${{ steps.filter.outputs['truenas-zfs-unlock'] }}
+          HERMES_MODEL_WATCH: ${{ steps.filter.outputs['hermes-model-watch'] }}
           WORKFLOW: ${{ steps.filter.outputs['workflow'] }}
         run: |
           set -euo pipefail
           if [ "$EVENT" = "workflow_dispatch" ]; then
             if [ "$CHOICE" = "all" ]; then
-              echo 'images=["nextcloud-w-smb","vaultwarden-hardened","ops-toolbox","truenas-zfs-unlock"]' >> "$GITHUB_OUTPUT"
+              echo 'images=["nextcloud-w-smb","vaultwarden-hardened","ops-toolbox","truenas-zfs-unlock","hermes-model-watch"]' >> "$GITHUB_OUTPUT"
             else
               echo "images=[\"$CHOICE\"]" >> "$GITHUB_OUTPUT"
             fi
@@ -96,6 +101,7 @@ jobs:
             if [ "$VAULTWARDEN" = "true" ] || [ "$WORKFLOW" = "true" ]; then list+=('"vaultwarden-hardened"'); fi
             if [ "$OPS" = "true" ] || [ "$WORKFLOW" = "true" ]; then list+=('"ops-toolbox"'); fi
             if [ "$TRUENAS" = "true" ] || [ "$WORKFLOW" = "true" ]; then list+=('"truenas-zfs-unlock"'); fi
+            if [ "$HERMES_MODEL_WATCH" = "true" ] || [ "$WORKFLOW" = "true" ]; then list+=('"hermes-model-watch"'); fi
             echo "images=[$(IFS=,; echo "${list[*]+"${list[*]}"}")]" >> "$GITHUB_OUTPUT"
           fi
 
